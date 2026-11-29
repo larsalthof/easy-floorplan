@@ -114,4 +114,18 @@ describe("source card", () => {
     editor.remove();
   });
 
+  it("frames only the selected room in 3D rather than the full source canvas", async () => {
+    const shifted = source();
+    shifted.width = 2200; shifted.height = 1300;
+    shifted.areas![0].points.forEach(p => { p.x += 800; p.y += 600; });
+    shifted.items = []; shifted.walls = [];
+    const { card } = host(vi.fn().mockResolvedValue({ views: [{ path: "house", cards: [shifted] }] }));
+    card.setConfig({ ...local("3d"), items: [] }); document.body.append(card);
+    await vi.waitFor(() => expect(configOf(card)?.floors).toHaveLength(1));
+    await card.updateComplete;
+    expect(configOf(card)).toMatchObject({ width: 180, height: 180 });
+    expect(configOf(card)!.floors![0].areas[0].points[0]).toEqual({ x: 0, y: 0 });
+    expect((card as any)._shownZoom).toMatchObject({ scale: 1, txPercent: 0, tyPercent: 0 });
+  });
+
 });

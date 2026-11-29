@@ -1,3 +1,4 @@
+import { getFloors } from "./types";
 import { normalizeHeight3d, normalizeElevationFrom } from "./symbol-model";
 /**
  * Schema-driven form definitions for the editor: one `FormSpec` per element
@@ -2767,8 +2768,14 @@ export function wallForm(w: Wall): FormSpec {
 }
 
 /** Project source controls live beside the normal canvas and view controls. */
-export function projectSourceForm(c: FloorplanCardConfig): FormSpec {
+export function projectSourceForm(c: FloorplanCardConfig, catalog?: FloorplanCardConfig): FormSpec {
   const source = c.source;
+  const floors = catalog ? getFloors(catalog) : [];
+  const rooms = floors.filter(f => !source?.floor_id || f.id === source.floor_id)
+    .flatMap(f => f.areas.map(a => ({ value: a.id, label: a.name || a.id })));
+  const choice = (options: { value: string; label: string }[], all: string) => ({ select: {
+    options: [{ value: "", label: all }, ...options], mode: "dropdown", custom_value: false,
+  } });
   return {
     fields: [
       { name: "useSource", label: "Use another floorplan card", selector: { boolean: {} } },
@@ -2776,8 +2783,8 @@ export function projectSourceForm(c: FloorplanCardConfig): FormSpec {
         { name: "sourceDashboard", label: "Source dashboard path", helper: "Leave empty for the default dashboard.", selector: { text: {} } },
         { name: "sourceView", label: "Source view path", required: true, selector: { text: {} } },
         { name: "sourceCard", label: "Source card index", helper: "Only needed when the view has several floorplan cards. Starts at 0.", selector: { number: { min: 0, mode: "box" as const } } },
-        { name: "sourceFloor", label: "Source floor ID", helper: "Optional: show only this floor.", selector: { text: {} } },
-        { name: "sourceArea", label: "Source room ID", helper: "Optional: render only this floorplan area.", selector: { text: {} } },
+        { name: "sourceFloor", label: "Source floor", helper: "Choose a floor from the source plan.", selector: choice(floors.map(f => ({ value: f.id, label: f.name || f.id })), "All floors") },
+        { name: "sourceArea", label: "Source room", helper: "Choose a room from the source plan.", selector: choice(rooms, "All rooms") },
       ] : []),
     ],
     data: { useSource: !!source, sourceDashboard: source?.dashboard ?? "", sourceView: source?.view ?? "",
@@ -2787,7 +2794,7 @@ export function projectSourceForm(c: FloorplanCardConfig): FormSpec {
       ...(data.sourceDashboard ? { dashboard: String(data.sourceDashboard) } : {}),
       ...(data.sourceCard != null && data.sourceCard !== "" ? { card_index: Number(data.sourceCard) } : {}),
       ...(data.sourceFloor ? { floor_id: String(data.sourceFloor) } : {}),
-      ...(data.sourceArea ? { area_id: String(data.sourceArea) } : {}),
+      ...(data.sourceArea && data.sourceFloor === (source?.floor_id ?? "") ? { area_id: String(data.sourceArea) } : {}),
     } : undefined }),
   };
 }

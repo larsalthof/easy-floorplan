@@ -37,7 +37,7 @@ describe("shared drawing in the normal editor", () => {
   it("builds optional project source parameters and can turn the source off", () => {
     const form = projectSourceForm(raw);
     expect(form.toPatch({ ...form.data, sourceDashboard: "home", sourceCard: 1, sourceFloor: "floor_main" })).toEqual({
-      source: { dashboard: "home", view: "hus", card_index: 1, floor_id: "floor_main", area_id: "room" },
+      source: { dashboard: "home", view: "hus", card_index: 1, floor_id: "floor_main" },
     });
     expect(form.toPatch({ ...form.data, useSource: false })).toEqual({ source: undefined });
     expect(projectSourceForm(base).fields.map((f) => f.name)).toEqual(["useSource"]);
@@ -66,4 +66,10 @@ it("inserts inside a concave room even when the canvas centre is outside", () =>
   config.areas![0].points = [{x:0,y:0},{x:100,y:0},{x:100,y:20},{x:20,y:20},{x:20,y:100},{x:0,y:100}];
   const point = sourceEditorInsertion(config);
   expect(point.x <= 20 || point.y <= 20).toBe(true);
+});
+
+it("offers named floors and rooms from the source catalog", () => {
+  const form = projectSourceForm(raw, base);
+  const room = form.fields.find(f => f.name === "sourceArea")!;
+  expect(room.selector).toMatchObject({ select: { options: [{ value: "", label: "All rooms" }, { value: "room", label: "room" }] } });
 });

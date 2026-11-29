@@ -1,5 +1,5 @@
 import { sourceEditorView, sourceEditorSave, sourceEditorInsertion } from "./source-editor";
-import { loadFloorplanSource } from "./floorplan-source";
+import { loadFloorplanSource, composeFloorplanSource } from "./floorplan-source";
 import { LitElement, html, css, svg, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state, query } from "lit/decorators.js";
 import { PROJECT_PAGES, SELECTION_PAGES, type InspectorPage } from "./editor-navigation";
@@ -975,6 +975,7 @@ export class FloorplanCardEditor extends LitElement {
 
   private _sourceRaw?: FloorplanCardConfig;
   private _sourceBase?: FloorplanCardConfig;
+  private _sourceCatalog?: FloorplanCardConfig;
   private _sourceView?: FloorplanCardConfig;
   private _sourceRequest = 0;
   private _sourceLoading = false;
@@ -986,10 +987,12 @@ export class FloorplanCardEditor extends LitElement {
     this._sourceLoading = true;
     this._sourceError = undefined;
     try {
-      const base = await loadFloorplanSource(this.hass, {
-        type: this._sourceRaw.type, source: this._sourceRaw.source,
+      const catalog = await loadFloorplanSource(this.hass, {
+        type: this._sourceRaw.type, source: { ...this._sourceRaw.source, floor_id: undefined, area_id: undefined },
       } as FloorplanCardConfig);
       if (request !== this._sourceRequest || !this._sourceRaw) return;
+      this._sourceCatalog = catalog;
+      const base = composeFloorplanSource(catalog, { type: this._sourceRaw.type, source: this._sourceRaw.source } as FloorplanCardConfig);
       this._sourceBase = base;
       this._sourceView = sourceEditorView(base, this._sourceRaw);
       this._applyConfig(this._sourceView);
@@ -8141,7 +8144,7 @@ export class FloorplanCardEditor extends LitElement {
       <div class="rows panel-body">
         ${this._renderGroup(
           "Project",
-          html`${this._renderForm(projectSourceForm(this._sourceRaw ?? c), (patch) => {
+          html`${this._renderForm(projectSourceForm(this._sourceRaw ?? c, this._sourceCatalog), (patch) => {
             const raw = { ...(this._sourceRaw ?? c), ...patch } as FloorplanCardConfig;
             this._lastEmitted = structuredClone(raw);
             this.setConfig(raw);

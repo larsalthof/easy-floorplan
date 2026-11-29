@@ -1,3 +1,4 @@
+import { roomCanvas } from "./room-canvas";
 import { loadFloorplanSource } from "./floorplan-source";
 import { FurnitureModelCache } from "./furniture-model-cache";
 import { furnitureModelBounds, normalizeElevationFrom } from "./symbol-model";
@@ -499,7 +500,7 @@ export class FloorplanCard extends LitElement {
     try {
       const resolved = await loadFloorplanSource(this.hass, config);
       if (request !== this._sourceRequest) return;
-      this._applyConfig(resolved);
+      this._applyConfig(roomCanvas(resolved, config.source?.area_id));
       this._activeFloorId = undefined;
     } catch (error) {
       if (request === this._sourceRequest) this._sourceError = error instanceof Error ? error.message : String(error);
@@ -3077,7 +3078,7 @@ export class FloorplanCard extends LitElement {
       (a) => a.id === (this._sourceConfig?.source?.area_id ?? this._zoomedAreaId)
     );
     const visiblePanels = this._visibleFloorPanels(active, c, iso, zoomedArea, renderHass);
-    const roomZoom = zoomedArea
+    const roomZoom = zoomedArea && !this._sourceConfig?.source?.area_id
       ? areaZoomTransform(
         zoomedArea.points,
         c.width,

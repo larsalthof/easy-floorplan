@@ -17,7 +17,7 @@ The logged-in user must be allowed to read the source dashboard. A missing or in
 
 ## Independent views and extra entities
 
-Settings written on the receiving card override the source settings, including `view`, rotation and appearance. Omitted settings inherit the source value. Source geometry is read-only here. In the normal visual editor, open **Project → Plan → Use another floorplan card** to configure the source, floor and room. The shared drawing appears on the normal canvas as read-only geometry. Add, place and edit local device badges with the usual tools. All normal project view settings remain available. Canvas dimensions come from the source. Saving stores only the reference, local overrides and local items, never a copy of the shared drawing.
+Settings written on the receiving card override the source settings, including `view`, rotation and appearance. Omitted settings inherit the source value. Source geometry is read-only here. In the normal visual editor, open **Project → Plan → Use another floorplan card** to configure the source and choose the floor and room from dropdowns populated by that source. The shared drawing appears on the normal canvas as read-only geometry. Add, place and edit local device badges with the usual tools. All normal project view settings remain available. Canvas dimensions come from the source. Saving stores only the reference, local overrides and local items, never a copy of the shared drawing.
 
 Local `items` are appended, rather than replacing source items:
 
@@ -52,4 +52,4 @@ source:
 
 This filters the data before entity collection and rendering, in both 2D and 3D. Only the selected floor and area remain. Walls are split and clipped against the room polygon, including concave rooms. Windows, furniture, text, panels and badges are included when their anchor lies inside or on the room boundary; trackers use their rectangle's center. Local entities are subject to the same filter. Objects anchored in the room retain their complete symbol, even if part of it crosses the boundary.
 
-The card frames the selected room automatically. Whole-floor background images, roofs and floor summaries are omitted in room-only mode, so they do not introduce information from other rooms. This is not a privacy boundary: Home Assistant still returns the source dashboard's complete configuration before the client filters it. The other rooms are not rendered or watched for normal device-state updates by this card.
+The card uses the selected room’s bounds as its canvas before 2D/3D projection, rather than zooming within the full house canvas. Whole-floor background images, roofs and floor summaries are omitted in room-only mode, so they do not introduce information from other rooms. This is not a privacy boundary: Home Assistant still returns the source dashboard's complete configuration before the client filters it. The other rooms are not rendered or watched for normal device-state updates by this card.

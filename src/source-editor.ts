@@ -1,3 +1,4 @@
+import { translate } from "./room-canvas";
 /** Editor-only materialization. Source geometry never travels back into saved YAML. */
 import type { Floor, FloorplanCardConfig, FloorItem } from "./types";
 import { getFloors } from "./types";
@@ -13,15 +14,6 @@ function roomBounds(base: FloorplanCardConfig, local: FloorplanCardConfig) {
   const xs = area.points.map(p => p.x), ys = area.points.map(p => p.y);
   const x = Math.min(...xs), y = Math.min(...ys);
   return { x, y, width: Math.max(1, Math.max(...xs) - x), height: Math.max(1, Math.max(...ys) - y) };
-}
-
-/** Keep all editor layers in the same room-local coordinate system. */
-function translate<T>(element: T, dx: number, dy: number): T {
-  const out = { ...element } as Record<string, unknown>;
-  for (const key of ["x", "x1", "x2"]) if (typeof out[key] === "number") out[key] = out[key] + dx;
-  for (const key of ["y", "y1", "y2"]) if (typeof out[key] === "number") out[key] = out[key] + dy;
-  if (Array.isArray(out.points)) out.points = out.points.map(p => translate(p, dx, dy));
-  return out as T;
 }
 
 /** A concave room's bounding-box centre can lie outside the room. */
