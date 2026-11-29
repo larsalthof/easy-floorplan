@@ -67,17 +67,30 @@ describe("source card", () => {
     await vi.waitFor(() => expect(configOf(card)?.floors![0].items[0].x).toBe(60));
     card.remove(); expect(unsubscribe).toHaveBeenCalled();
   });
-  it("keeps source references and local additions when using the visual editor", async () => {
-    const editor = document.createElement("easy-floorplan-card-editor") as HTMLElement & { setConfig(c: FloorplanCardConfig): void; updateComplete: Promise<unknown> };
-    editor.setConfig(local()); document.body.append(editor); await editor.updateComplete;
+  it("uses the normal canvas and item editor without copying inherited data", async () => {
+    const { hass } = host();
+    const editor = document.createElement("easy-floorplan-card-editor") as any;
+    editor.hass = hass;
+    editor.setConfig(local()); document.body.append(editor);
+    await vi.waitFor(() => expect(editor._sourceBase).toBeDefined());
+    await editor.updateComplete;
+    expect(editor.shadowRoot.querySelector(".stage")).not.toBeNull();
+    expect(editor.shadowRoot.textContent).toContain("Use another floorplan card");
+    const items = editor._config.floors[0].items;
+    expect(items.find((i: any) => i.id === "inside").locked).toBe(true);
+    expect(items.find((i: any) => i.id === "extra").locked).not.toBe(true);
     let saved: FloorplanCardConfig | undefined;
-    editor.addEventListener("config-changed", (e) => { saved = (e as CustomEvent).detail.config; });
-    const forms = editor.shadowRoot!.querySelectorAll("ha-form");
-    forms[1].dispatchEvent(new CustomEvent("value-changed", { detail: { value: { view: "3d" } } }));
+    editor.addEventListener("config-changed", (e: CustomEvent) => { saved = e.detail.config; });
+    editor._updateItem("extra", { x: 90, name: "Local sensor" });
     expect(saved?.source).toEqual(local().source);
-    expect(saved?.items).toEqual(local().items);
+    expect(saved?.items?.[0]).toMatchObject({ id: "extra", x: 90, name: "Local sensor" });
     expect(saved?.floors).toBeUndefined();
     expect(saved?.width).toBeUndefined();
+    editor.setConfig(saved);
+    editor._patchConfig({ view: "3d" });
     expect(saved?.view).toBe("3d");
+    editor._updateItem("inside", { x: 999 });
+    expect(editor._config.floors[0].items.find((i: any) => i.id === "inside").x).toBe(50);
+    expect(saved?.items?.map((i) => i.id)).toEqual(["extra"]);
   });
 });

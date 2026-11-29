@@ -73,8 +73,9 @@ items:
 
 Omit `area_id` to show the selected floor, or omit both `area_id` and `floor_id`
 to share the full plan. Extra `items` use the original plan's coordinates and
-unique IDs; top-level additions require a single selected floor. The visual
-editor lets you change the source reference, default view and local entities.
+unique IDs; top-level additions require a single selected floor. In the normal visual editor, configure the source under **Project → Plan**.
+The shared drawing is a read-only background; use the normal tools to place
+and edit local entities and the normal project controls to adjust the view.
 See [Shared floorplans](docs/shared-floorplan.md) for multi-floor additions,
 source selection and filtering rules.
 

@@ -17,7 +17,7 @@ The logged-in user must be allowed to read the source dashboard. A missing or in
 
 ## Independent views and extra entities
 
-Settings written on the receiving card override the source settings, including `view`, rotation and appearance. Omitted settings inherit the source value. Source geometry is read-only here. The visual editor edits the reference, default view and local entities; other presentation options remain available in YAML.
+Settings written on the receiving card override the source settings, including `view`, rotation and appearance. Omitted settings inherit the source value. Source geometry is read-only here. In the normal visual editor, open **Project → Plan → Use another floorplan card** to configure the source, floor and room. The shared drawing appears on the normal canvas as read-only geometry. Add, place and edit local device badges with the usual tools. All normal project view settings remain available. Canvas dimensions come from the source. Saving stores only the reference, local overrides and local items, never a copy of the shared drawing.
 
 Local `items` are appended, rather than replacing source items:
 

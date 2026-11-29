@@ -2766,12 +2766,40 @@ export function wallForm(w: Wall): FormSpec {
   };
 }
 
+/** Project source controls live beside the normal canvas and view controls. */
+export function projectSourceForm(c: FloorplanCardConfig): FormSpec {
+  const source = c.source;
+  return {
+    fields: [
+      { name: "useSource", label: "Use another floorplan card", selector: { boolean: {} } },
+      ...(source ? [
+        { name: "sourceDashboard", label: "Source dashboard path", helper: "Leave empty for the default dashboard.", selector: { text: {} } },
+        { name: "sourceView", label: "Source view path", required: true, selector: { text: {} } },
+        { name: "sourceCard", label: "Source card index", helper: "Only needed when the view has several floorplan cards. Starts at 0.", selector: { number: { min: 0, mode: "box" as const } } },
+        { name: "sourceFloor", label: "Source floor ID", helper: "Optional: show only this floor.", selector: { text: {} } },
+        { name: "sourceArea", label: "Source room ID", helper: "Optional: render only this floorplan area.", selector: { text: {} } },
+      ] : []),
+    ],
+    data: { useSource: !!source, sourceDashboard: source?.dashboard ?? "", sourceView: source?.view ?? "",
+      sourceCard: source?.card_index, sourceFloor: source?.floor_id ?? "", sourceArea: source?.area_id ?? "" },
+    toPatch: (data) => ({ source: data.useSource ? {
+      view: String(data.sourceView ?? ""),
+      ...(data.sourceDashboard ? { dashboard: String(data.sourceDashboard) } : {}),
+      ...(data.sourceCard != null && data.sourceCard !== "" ? { card_index: Number(data.sourceCard) } : {}),
+      ...(data.sourceFloor ? { floor_id: String(data.sourceFloor) } : {}),
+      ...(data.sourceArea ? { area_id: String(data.sourceArea) } : {}),
+    } : undefined }),
+  };
+}
+
 export function projectForm(c: FloorplanCardConfig): FormSpec {
   return {
     fields: [
       { name: "title", label: "Title", selector: { text: {} } },
-      { name: "width", label: "Canvas width", required: true, selector: { number: { min: 1, mode: "box" } } },
-      { name: "height", label: "Canvas height", required: true, selector: { number: { min: 1, mode: "box" } } },
+      ...(c.source ? [] : [
+        { name: "width", label: "Canvas width", required: true, selector: { number: { min: 1, mode: "box" } } },
+        { name: "height", label: "Canvas height", required: true, selector: { number: { min: 1, mode: "box" } } },
+      ]),
       {
         name: "grid",
         label: "Grid size",

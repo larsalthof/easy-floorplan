@@ -1,36 +1,59 @@
-import { html, type TemplateResult } from "lit";
-import type { FloorplanCardConfig, FloorplanSource, FloorItem, HomeAssistant } from "./types";
+/** Editor-only materialization. Source geometry never travels back into saved YAML. */
+import type { Floor, FloorplanCardConfig, FloorItem } from "./types";
+import { getFloors } from "./types";
+import { composeFloorplanSource } from "./floorplan-source";
 
-/** Edit the reference and local additions, never a materialized copy of the source. */
-export function renderSourceEditor(c: FloorplanCardConfig, hass: HomeAssistant | undefined, change: (c: FloorplanCardConfig) => void): TemplateResult {
-  const labels: Record<string, string> = { dashboard: "Source dashboard URL path (blank = default)", view: "Source view path", card_index: "Source card index (starts at 0)", floor_id: "Floor ID (optional)", area_id: "Room / area ID (optional)", entity: "Entity", kind: "Badge type", name: "Custom name", x: "X", y: "Y" };
-  const label = (s: { name: string }) => labels[s.name] ?? s.name;
-  const sourceSchema = ["dashboard", "view", "floor_id", "area_id"].map((name) => ({ name, selector: { text: {} } }));
-  const items = c.items ?? [];
-  const itemSchema = [
-    { name: "entity", selector: { entity: {} } },
-    { name: "name", selector: { text: {} } },
-    { name: "kind", selector: { select: { options: ["light", "switch", "sensor", "binary_sensor", "climate", "cover", "media_player", "fan", "camera", "lock", "humidifier", "vacuum", "generic"] } } },
-    { name: "x", selector: { number: { mode: "box" } } },
-    { name: "y", selector: { number: { mode: "box" } } },
-  ];
-  return html`<div style="padding:16px">
-    <h3>Shared floorplan</h3>
-    <p>Geometry is read from the source card. View settings and extra entities belong to this card. Coordinates use the source plan.</p>
-    <ha-form .hass=${hass} .data=${c.source} .schema=${[...sourceSchema, { name: "card_index", selector: { number: { min: 0, mode: "box" } } }]} .computeLabel=${label}
-      @value-changed=${(e: CustomEvent<{ value: FloorplanSource }>) => {
-        const source = { ...e.detail.value };
-        for (const key of ["dashboard", "floor_id", "area_id"] as const) if (!source[key]) delete source[key];
-        if (source.card_index == null) delete source.card_index;
-        change({ ...c, source });
-      }}></ha-form>
-    <ha-form .hass=${hass} .data=${{ view: c.view ?? "2d" }} .schema=${[{ name: "view", selector: { select: { options: ["2d", "3d"] } } }]} .computeLabel=${() => "This card's default view"}
-      @value-changed=${(e: CustomEvent<{ value: { view: "2d" | "3d" } }>) => change({ ...c, view: e.detail.value.view })}></ha-form>
-    <h3>Extra entities</h3>
-    ${items.map((item, i) => html`<ha-form .hass=${hass} .data=${item} .schema=${itemSchema} .computeLabel=${label}
-      @value-changed=${(e: CustomEvent<{ value: FloorItem }>) => change({ ...c, items: items.map((it, j) => j === i ? { ...it, ...e.detail.value } : it) })}></ha-form>
-      <button @click=${() => change({ ...c, items: items.filter((_, j) => j !== i) })}>Remove local entity</button>`)}
-    <button @click=${() => change({ ...c, items: [...items, { id: `local_${crypto.randomUUID()}`, entity: "", kind: "generic", x: 0, y: 0 }] })}>Add local entity</button>
-    <p>Additional display and entity options can be set in the YAML editor. Edit the source card to change the shared drawing.</p>
-  </div>`;
+const drawingKeys = ["walls", "openings", "items", "texts", "furniture", "trackers", "areas", "roofs", "panels"] as const;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export function sourceEditorView(base: FloorplanCardConfig, local: FloorplanCardConfig): FloorplanCardConfig {
+  const view = composeFloorplanSource(base, local);
+  const inherited = getFloors(base);
+  return { ...view, source: local.source, floors: getFloors(view).map((floor) => {
+    const source = inherited.find((f) => f.id === floor.id);
+    const result = { ...floor };
+    for (const key of drawingKeys) {
+      // Room clipping may split wall IDs a second time. All geometry is shared;
+      // only local device items are editable in a receiving card.
+      const sourceIds = new Set(source?.items.map((i) => i.id));
+      (result as unknown as Record<string, unknown>)[key] = (floor[key] ?? []).map((element) =>
+        key !== "items" || sourceIds.has(element.id) ? { ...element, locked: true } : element);
+    }
+    return result;
+  }) };
+}
+
+export function sourceEditorSave(
+  raw: FloorplanCardConfig, base: FloorplanCardConfig,
+  previous: FloorplanCardConfig, edited: FloorplanCardConfig,
+): FloorplanCardConfig {
+  const out = structuredClone(raw);
+  const excluded = new Set<string>([...drawingKeys, "floors", "source", "width", "height", "symbols"]);
+  for (const key of new Set([...Object.keys(previous), ...Object.keys(edited)])) {
+    if (!excluded.has(key) && !same(previous[key], edited[key])) {
+      if (edited[key] === undefined) delete out[key];
+      else out[key] = structuredClone(edited[key]);
+    }
+  }
+  const sourceFloors = getFloors(base);
+  const localFloors = structuredClone(raw.floors ?? []);
+  const oldViews = getFloors(previous);
+  const views = getFloors(edited);
+  for (const f of sourceFloors) {
+    const sourceIds = new Set(f.items.map((it) => it.id));
+    const oldVisibleIds = new Set(oldViews.find((v) => v.id === f.id)?.items.filter((it) => !sourceIds.has(it.id)).map((it) => it.id));
+    const localFloor = localFloors.find((v) => v.id === f.id);
+    const original = [...(localFloor?.items ?? []), ...(sourceFloors.length === 1 ? raw.items ?? [] : [])];
+    // Items outside the room filter remain in YAML even though they cannot be
+    // edited in this view. Deleting a visible local item does remove it.
+    const hidden = original.filter((it) => !oldVisibleIds.has(it.id));
+    const items: FloorItem[] = [...hidden, ...(views.find((v) => v.id === f.id)?.items ?? []).filter((it) => !sourceIds.has(it.id))];
+    if (sourceFloors.length === 1) {
+      out.items = items;
+      if (localFloor) localFloor.items = [];
+    } else if (localFloor) localFloor.items = items;
+    else if (items.length) localFloors.push({ id: f.id, items } as Floor);
+  }
+  if (localFloors.length) out.floors = localFloors;
+  return out;
 }

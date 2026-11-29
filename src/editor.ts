@@ -1,4 +1,5 @@
-import { renderSourceEditor } from "./source-editor";
+import { sourceEditorView, sourceEditorSave } from "./source-editor";
+import { loadFloorplanSource } from "./floorplan-source";
 import { LitElement, html, css, svg, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state, query } from "lit/decorators.js";
 import { PROJECT_PAGES, SELECTION_PAGES, type InspectorPage } from "./editor-navigation";
@@ -282,6 +283,7 @@ import {
   normalizeFormPatch,
   openingForm,
   projectForm,
+  projectSourceForm,
   projectDeadSpaceForm,
   projectDisplayForm,
   projectPressForm,
@@ -971,11 +973,57 @@ export class FloorplanCardEditor extends LitElement {
     super.disconnectedCallback();
   }
 
-  public setConfig(config: FloorplanCardConfig): void {
-    if (config.source) {
-      this._config = structuredClone(config);
-      return;
+  private _sourceRaw?: FloorplanCardConfig;
+  private _sourceBase?: FloorplanCardConfig;
+  private _sourceView?: FloorplanCardConfig;
+  private _sourceRequest = 0;
+  private _sourceLoading = false;
+  @state() private _sourceError?: string;
+
+  private async _loadEditorSource(): Promise<void> {
+    if (!this.hass || !this._sourceRaw?.source) return;
+    const request = ++this._sourceRequest;
+    this._sourceLoading = true;
+    this._sourceError = undefined;
+    try {
+      const base = await loadFloorplanSource(this.hass, {
+        type: this._sourceRaw.type, source: this._sourceRaw.source,
+      } as FloorplanCardConfig);
+      if (request !== this._sourceRequest || !this._sourceRaw) return;
+      this._sourceBase = base;
+      this._sourceView = sourceEditorView(base, this._sourceRaw);
+      this._applyConfig(this._sourceView);
+    } catch (error) {
+      if (request === this._sourceRequest) this._sourceError = error instanceof Error ? error.message : String(error);
+    } finally {
+      if (request === this._sourceRequest) { this._sourceLoading = false; this.requestUpdate(); }
     }
+  }
+
+  public setConfig(config: FloorplanCardConfig): void {
+    const sameSource = configsEqual(config.source, this._sourceRaw?.source);
+    this._sourceRaw = config.source ? structuredClone(config) : undefined;
+    if (!config.source || !sameSource) {
+      ++this._sourceRequest;
+      this._sourceLoading = false;
+      this._sourceBase = undefined;
+      this._sourceView = undefined;
+      this._sourceError = undefined;
+    }
+    if (this._sourceRaw && this._sourceBase) {
+      this._sourceView = sourceEditorView(this._sourceBase, this._sourceRaw);
+      this._applyConfig(this._sourceView);
+    } else {
+      this._applyConfig(config);
+      if (this._sourceRaw) {
+        this._projectOpen = true;
+        this._projectPage = "plan";
+        if (!this._sourceLoading) void this._loadEditorSource();
+      }
+    }
+  }
+
+  private _applyConfig(config: FloorplanCardConfig): void {
     validateYCoordinates(config);
     if (this.isConnected) this._cardIsNew = isNewCard(this);
     const base = { ...emptyConfig(config.type || "custom:easy-floorplan-card"), ...config };
@@ -1008,7 +1056,7 @@ export class FloorplanCardEditor extends LitElement {
     // two can replace it with a copy. card-mod deep-clones every config on its
     // way in, so with it installed this comparison is always the deep one --
     // which is why `_lastEmitted` has to be a snapshot nobody else holds.
-    if (this._lastEmitted && config !== this._lastEmitted && !configsEqual(config, this._lastEmitted)) {
+    if (this._lastEmitted && config !== this._lastEmitted && !configsEqual(this._sourceRaw ?? config, this._lastEmitted)) {
       this._history = [];
       this._future = [];
       this._liveEditKey = null;
@@ -1024,6 +1072,7 @@ export class FloorplanCardEditor extends LitElement {
    * acceptable, the registry data they browse changes rarely.
    */
   protected shouldUpdate(changed: PropertyValues): boolean {
+    if (this._sourceRaw && !this._sourceBase) return true;
     if (!(changed.size === 1 && changed.has("hass"))) return true;
     const prev = changed.get("hass") as HomeAssistant | undefined;
     if (!prev || !this.hass) return true;
@@ -1263,6 +1312,7 @@ export class FloorplanCardEditor extends LitElement {
   };
 
   protected willUpdate(changed: PropertyValues): void {
+    if (changed.has("hass") && this._sourceRaw && !this._sourceBase && !this._sourceLoading && !this._sourceError) void this._loadEditorSource();
     if (changed.has("_tool") && this._openingMiss !== this._tool) this._openingMiss = null;
     const previousConfig = changed.get("_config") as FloorplanCardConfig | undefined;
     if (previousConfig && this._fitToViewport &&
@@ -1567,6 +1617,17 @@ export class FloorplanCardEditor extends LitElement {
   }
 
   private _emit(config: FloorplanCardConfig): void {
+    if (this._sourceRaw) {
+      if (!this._sourceBase || !this._sourceView) return;
+      const raw = sourceEditorSave(this._sourceRaw, this._sourceBase, this._sourceView, config);
+      this._sourceRaw = raw;
+      this._sourceView = sourceEditorView(this._sourceBase, raw);
+      this._config = this._sourceView;
+      this._watchedEntities = collectWatchedEntities(this._config);
+      this._lastEmitted = structuredClone(raw);
+      this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: structuredClone(raw) }, bubbles: true, composed: true }));
+      return;
+    }
     if (this._drag) this._drag.emitted = true;
     this._logPolygonStateIfChanged("_emit", config);
     this._config = config;
@@ -5335,7 +5396,6 @@ export class FloorplanCardEditor extends LitElement {
   protected render(): TemplateResult {
     if (!this._config) return html`${nothing}`;
     const c = this._config;
-    if (c.source) return renderSourceEditor(c, this.hass, (next) => this._emit(next));
     const floor = this._floor();
     // The canvas follows HA's light/dark mode too, so what you trace over is
     // what the card will show (issue #366).
@@ -6719,6 +6779,10 @@ export class FloorplanCardEditor extends LitElement {
         </section>
       `;
     }
+    if (this._sourceBase && this._selection.some((pick) => {
+      const floor = getFloors(this._sourceBase!).find((f) => f.id === this._activeFloorId);
+      return pick.kind !== "item" || !!floor?.items.some((it) => it.id === pick.id);
+    })) return html`<section class="edit-area"><p>Shared drawing — edit this element in the source card. Local devices can be added and edited here.</p></section>`;
     // Header names the selection and carries its actions, so everything about
     // the selected element lives in one place (the context bar stays tool-only).
     const summary = n > 1 ? `${n} elements selected` : this._selectionSummary(sel);
@@ -8076,6 +8140,15 @@ export class FloorplanCardEditor extends LitElement {
       <div class="rows panel-body">
         ${this._renderGroup(
           "Project",
+          html`${this._renderForm(projectSourceForm(this._sourceRaw ?? c), (patch) => {
+            const raw = { ...(this._sourceRaw ?? c), ...patch } as FloorplanCardConfig;
+            this._lastEmitted = structuredClone(raw);
+            this.setConfig(raw);
+            this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: structuredClone(raw) }, bubbles: true, composed: true }));
+          })}
+          ${this._sourceRaw ? html`<p>Shared elements are read-only. Add and edit local devices on this canvas; edit the source card to change the shared drawing.</p>` : nothing}
+          ${this._sourceLoading ? html`<p role="status">Loading source drawing…</p>` : nothing}
+          ${this._sourceError ? html`<p role="alert">${this._sourceError}</p><button @click=${() => this._loadEditorSource()}>Retry source</button>` : nothing}`,
           this._renderForm(projectForm(c), (p, live) => {
             if ("grid" in p && typeof p.grid === "number") {
               // The grid change rescales a custom snap step. ha-form's number
