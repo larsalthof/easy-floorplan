@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sourceEditorSave, sourceEditorView } from "./source-editor";
+import { sourceEditorSave, sourceEditorView, sourceEditorInsertion } from "./source-editor";
 import { projectSourceForm } from "./editor-forms";
 import type { FloorplanCardConfig } from "./types";
 const base = { type: "custom:easy-floorplan-card", width: 500, height: 500, view: "3d",
@@ -42,4 +42,28 @@ describe("shared drawing in the normal editor", () => {
     expect(form.toPatch({ ...form.data, useSource: false })).toEqual({ source: undefined });
     expect(projectSourceForm(base).fields.map((f) => f.name)).toEqual(["useSource"]);
   });
+});
+
+it("frames an offset room and saves local positions in source coordinates", () => {
+  const shifted = structuredClone(base);
+  shifted.areas![0].points.forEach(p => { p.x += 800; p.y += 600; });
+  shifted.items = [];
+  const local = { type: base.type, width: 500, height: 500, source: raw.source, items: [] } as FloorplanCardConfig;
+  const view = sourceEditorView(shifted, local);
+  expect([view.width, view.height]).toEqual([100, 100]);
+  expect(view.floors![0].areas[0].points[0]).toEqual({ x: 0, y: 0 });
+  const edited = structuredClone(view);
+  edited.floors![0].items.push({ id: "new", kind: "light", entity: "light.new", ...sourceEditorInsertion(view) });
+  const saved = sourceEditorSave(local, shifted, view, edited);
+  expect(saved.items![0]).toMatchObject({ x: 850, y: 650 });
+  expect(sourceEditorView(shifted, saved).floors![0].items[0]).toMatchObject({ x: 50, y: 50 });
+  expect(shifted.areas![0].points[0]).toEqual({ x: 800, y: 600 });
+});
+it("inserts inside a concave room even when the canvas centre is outside", () => {
+  const config = structuredClone(base);
+  config.source = raw.source;
+  config.width = config.height = 100;
+  config.areas![0].points = [{x:0,y:0},{x:100,y:0},{x:100,y:20},{x:20,y:20},{x:20,y:100},{x:0,y:100}];
+  const point = sourceEditorInsertion(config);
+  expect(point.x <= 20 || point.y <= 20).toBe(true);
 });

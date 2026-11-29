@@ -1,4 +1,4 @@
-import { sourceEditorView, sourceEditorSave } from "./source-editor";
+import { sourceEditorView, sourceEditorSave, sourceEditorInsertion } from "./source-editor";
 import { loadFloorplanSource } from "./floorplan-source";
 import { LitElement, html, css, svg, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state, query } from "lit/decorators.js";
@@ -2936,11 +2936,12 @@ export class FloorplanCardEditor extends LitElement {
   }
 
   private _addItem(kind: ItemKind): void {
+    const point = sourceEditorInsertion(this._config);
     const it: FloorItem = {
       id: uid("item"),
       entity: "",
-      x: this._snap(this._config.width / 2),
-      y: this._snap(this._config.height / 2),
+      x: this._config.source?.area_id ? point.x : this._snap(point.x),
+      y: this._config.source?.area_id ? point.y : this._snap(point.y),
       kind,
       showState: kind === "sensor",
       showIcon: true,

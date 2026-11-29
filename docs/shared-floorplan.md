@@ -36,7 +36,7 @@ items:
     "y": 360
 ```
 
-Coordinates are the original source-plan coordinates. Use unique item IDs. A top-level `items` list requires a single selected floor. To add items to several source floors, use local `floors` entries with matching `id` values and `items` lists. Local symbols are merged by symbol ID. The receiving card never writes to the source.
+Saved coordinates are the original source-plan coordinates. In room-only mode, the editor fits its canvas to the selected room and displays room-local coordinates. Adding a device places it inside that room; saving converts its position back to source-plan coordinates. Use unique item IDs. A top-level `items` list requires a single selected floor. To add items to several source floors, use local `floors` entries with matching `id` values and `items` lists. Local symbols are merged by symbol ID. The receiving card never writes to the source.
 
 ## Render one room
 

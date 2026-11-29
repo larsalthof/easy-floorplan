@@ -93,4 +93,25 @@ describe("source card", () => {
     expect(editor._config.floors[0].items.find((i: any) => i.id === "inside").x).toBe(50);
     expect(saved?.items?.map((i) => i.id)).toEqual(["extra"]);
   });
+  it("keeps newly added room devices visible and movable in source coordinates", async () => {
+    const shifted = source();
+    shifted.areas![0].points.forEach(p => { p.x += 800; p.y += 600; });
+    shifted.items = [];
+    const { hass } = host(vi.fn().mockResolvedValue({ views: [{ path: "house", cards: [shifted] }] }));
+    const editor = document.createElement("easy-floorplan-card-editor") as any;
+    editor.hass = hass;
+    editor.setConfig({ ...local(), items: [] }); document.body.append(editor);
+    await vi.waitFor(() => expect(editor._sourceBase).toBeDefined());
+    let saved: any;
+    editor.addEventListener("config-changed", (e: CustomEvent) => { saved = e.detail.config; });
+    editor._addItem("light");
+    const item = editor._config.floors[0].items[0];
+    expect(item).toMatchObject({ x: 90, y: 90 });
+    expect(saved.items[0]).toMatchObject({ x: 890, y: 690 });
+    editor._updateItem(item.id, { x: 60, y: 70 });
+    expect(saved.items[0]).toMatchObject({ x: 860, y: 670 });
+    expect(editor._config.floors[0].items[0]).toMatchObject({ x: 60, y: 70 });
+    editor.remove();
+  });
+
 });
