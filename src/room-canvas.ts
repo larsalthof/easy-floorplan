@@ -1,3 +1,4 @@
+import { furnitureFootprint } from "./room-overlap";
 import type { FloorplanCardConfig } from "./types";
 import { getFloors } from "./types";
 
@@ -11,14 +12,22 @@ export function translate<T>(element: T, dx: number, dy: number): T {
 }
 
 /** Rebase the filtered room before projection, so the frame fits this room, not the house. */
-export function roomCanvas(config: FloorplanCardConfig, areaId?: string): FloorplanCardConfig {
-  if (!areaId) return config;
+export function roomCanvasBounds(config: FloorplanCardConfig, areaId?: string) {
+  if (!areaId) return undefined;
   const floors = getFloors(config);
   const area = floors.flatMap(f => f.areas).find(a => a.id === areaId);
-  if (!area?.points.length) return config;
-  const xs = area.points.map(p => p.x), ys = area.points.map(p => p.y);
+  if (!area?.points.length) return undefined;
+  const points = [...area.points, ...floors.flatMap(f => [...f.items, ...f.furniture.flatMap(furnitureFootprint)])];
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
   const x = Math.min(...xs), y = Math.min(...ys);
-  return { ...config, width: Math.max(1, Math.max(...xs) - x), height: Math.max(1, Math.max(...ys) - y),
+  return { x, y, width: Math.max(1, Math.max(...xs) - x), height: Math.max(1, Math.max(...ys) - y) };
+}
+export function roomCanvas(config: FloorplanCardConfig, areaId?: string): FloorplanCardConfig {
+  const bounds = roomCanvasBounds(config, areaId);
+  if (!bounds) return config;
+  const { x, y, width, height } = bounds;
+  const floors = getFloors(config);
+  return { ...config, width, height,
     floors: floors.map(f => {
       const out = { ...f };
       for (const key of ["walls", "openings", "items", "furniture", "texts", "trackers", "areas", "roofs", "panels"] as const) {

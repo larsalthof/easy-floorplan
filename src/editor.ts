@@ -992,7 +992,7 @@ export class FloorplanCardEditor extends LitElement {
       } as FloorplanCardConfig);
       if (request !== this._sourceRequest || !this._sourceRaw) return;
       this._sourceCatalog = catalog;
-      const base = composeFloorplanSource(catalog, { type: this._sourceRaw.type, source: this._sourceRaw.source } as FloorplanCardConfig);
+      const base = composeFloorplanSource(catalog, { type: this._sourceRaw.type, source: { ...this._sourceRaw.source, area_id: undefined } } as FloorplanCardConfig);
       this._sourceBase = base;
       this._sourceView = sourceEditorView(base, this._sourceRaw);
       this._applyConfig(this._sourceView);

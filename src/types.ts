@@ -2248,6 +2248,8 @@ export interface FloorplanSource {
 
 export interface FloorplanCardConfig extends LovelaceCardConfig {
   source?: FloorplanSource;
+  /** Extra room-filter distance in plan units; defaults to zero. */
+  areaOffset?: { device?: number; furniture?: number };
   type: string;
   title?: string;
   /** Virtual canvas size; the SVG viewBox uses these. Drawing is resolution-independent. */

@@ -72,3 +72,14 @@ describe("shared floorplan", () => {
     await expect(loadFloorplanSource(hass, local())).rejects.toThrow("Unauthorized");
   });
 });
+
+it("applies independent device and furniture tolerances before rendering", () => {
+ const b=base();
+ b.items=[{id:"near",kind:"light",entity:"light.near",x:105,y:50}];
+ b.furniture=[{id:"near-table",type:"table",x:125,y:50,w:40,h:20,angle:0}];
+ const c=local(); c.areaOffset={device:5,furniture:4};
+ let f=composeFloorplanSource(b,c).floors![0];
+ expect(f.items).toHaveLength(1); expect(f.furniture).toHaveLength(0);
+ c.areaOffset={device:4,furniture:5}; f=composeFloorplanSource(b,c).floors![0];
+ expect(f.items).toHaveLength(0); expect(f.furniture).toHaveLength(1);
+});

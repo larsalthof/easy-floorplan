@@ -1,4 +1,4 @@
-import { translate } from "./room-canvas";
+import { translate, roomCanvasBounds } from "./room-canvas";
 /** Editor-only materialization. Source geometry never travels back into saved YAML. */
 import type { Floor, FloorplanCardConfig, FloorItem } from "./types";
 import { getFloors } from "./types";
@@ -8,12 +8,7 @@ const drawingKeys = ["walls", "openings", "items", "texts", "furniture", "tracke
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 function roomBounds(base: FloorplanCardConfig, local: FloorplanCardConfig) {
-  const area = getFloors(base).filter(f => !local.source?.floor_id || f.id === local.source.floor_id)
-    .flatMap(f => f.areas).find(a => a.id === local.source?.area_id);
-  if (!area?.points.length) return undefined;
-  const xs = area.points.map(p => p.x), ys = area.points.map(p => p.y);
-  const x = Math.min(...xs), y = Math.min(...ys);
-  return { x, y, width: Math.max(1, Math.max(...xs) - x), height: Math.max(1, Math.max(...ys) - y) };
+  return roomCanvasBounds(composeFloorplanSource(base, local), local.source?.area_id);
 }
 
 /** A concave room's bounding-box centre can lie outside the room. */

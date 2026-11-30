@@ -50,6 +50,18 @@ source:
   area_id: bedroom
 ```
 
-This filters the data before entity collection and rendering, in both 2D and 3D. Only the selected floor and area remain. Walls are split and clipped against the room polygon, including concave rooms. Windows, furniture, text, panels and badges are included when their anchor lies inside or on the room boundary; trackers use their rectangle's center. Local entities are subject to the same filter. Objects anchored in the room retain their complete symbol, even if part of it crosses the boundary.
+This filters the data before entity collection and rendering, in both 2D and 3D. Only the selected floor and area remain. Walls are split and clipped against the room polygon, including concave rooms. Windows, text and panels are included when their anchor lies inside or on the room boundary; trackers use their rectangle's center. Furniture is included when its rotated rectangular footprint overlaps or touches the room, even if its centre is outside. Badges use their anchor position. Local entities are subject to the same filter. Objects anchored in the room retain their complete symbol, even if part of it crosses the boundary.
 
 The card uses the selected room’s bounds as its canvas before 2D/3D projection, rather than zooming within the full house canvas. Whole-floor background images, roofs and floor summaries are omitted in room-only mode, so they do not introduce information from other rooms. This is not a privacy boundary: Home Assistant still returns the source dashboard's complete configuration before the client filters it. The other rooms are not rendered or watched for normal device-state updates by this card.
+
+## Distance tolerance
+
+Under **Project → Plan**, set separate device and furniture distance tolerances. Both default to zero and use plan units (normally centimetres):
+
+```yaml
+areaOffset:
+  device: 10
+  furniture: 20
+```
+
+Device distance is measured from the badge anchor to the room polygon. Furniture distance is measured from its rotated footprint to the room polygon. These are geometric distances, not screen pixels; badge icon size does not affect selection. The canvas expands to include retained furniture footprints and badge anchors. Walls remain clipped to the original room polygon, so tolerance does not bring in neighbouring walls. These settings only apply when a source room is selected.

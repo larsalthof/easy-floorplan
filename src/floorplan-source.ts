@@ -1,3 +1,4 @@
+import { areaTolerance, nearRoom, overlapsRoom, furnitureFootprint } from "./room-overlap";
 /** Shared floorplan lookup and composition. Never writes to the source dashboard. */
 import type { FloorplanCardConfig, FloorplanSource, HomeAssistant, Floor, AreaPoint, Wall } from "./types";
 import { getFloors } from "./types";
@@ -98,8 +99,8 @@ export function composeFloorplanSource(base: FloorplanCardConfig, local: Floorpl
     const inside = (p: AreaPoint) => inRoom(p, area.points);
     return { ...f, isOutdoor: false, image: undefined, imageDark: undefined,
       walls: f.walls.flatMap((w) => clipRoomWall(w, area.points)),
-      openings: f.openings.filter(inside), items: items.filter(inside),
-      furniture: f.furniture.filter(inside), texts: f.texts.filter(inside),
+      openings: f.openings.filter(inside), items: items.filter(p => nearRoom(p, area.points, areaTolerance(local.areaOffset?.device ?? base.areaOffset?.device))),
+      furniture: f.furniture.filter(p => overlapsRoom(furnitureFootprint(p), area.points, areaTolerance(local.areaOffset?.furniture ?? base.areaOffset?.furniture))), texts: f.texts.filter(inside),
       trackers: f.trackers.filter((t) => inside({ x: t.x + t.w / 2, y: t.y + t.h / 2 })),
       areas: [area], roofs: [], panels: f.panels?.filter(inside), summary: { enabled: false },
     };

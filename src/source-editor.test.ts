@@ -73,3 +73,16 @@ it("offers named floors and rooms from the source catalog", () => {
   const room = form.fields.find(f => f.name === "sourceArea")!;
   expect(room.selector).toMatchObject({ select: { options: [{ value: "", label: "All rooms" }, { value: "room", label: "room" }] } });
 });
+
+it("keeps a tolerated device editable across room-canvas rebasing", () => {
+ const local=structuredClone(raw); local.areaOffset={device:20};
+ local.items=[{id:"edge",kind:"light",entity:"light.edge",x:-10,y:50}];
+ const view=sourceEditorView(base,local);
+ expect(view.width).toBe(110);
+ expect(view.floors![0].items.find(i=>i.id==="edge")).toMatchObject({x:0,y:50});
+ const edited=structuredClone(view);
+ edited.floors![0].items.find(i=>i.id==="edge")!.x=5;
+ const saved=sourceEditorSave(local,base,view,edited);
+ expect(saved.items![0]).toMatchObject({x:-5,y:50});
+ expect(sourceEditorView(base,saved).floors![0].items.find(i=>i.id==="edge")).toBeDefined();
+});
