@@ -49,7 +49,7 @@ it("frames an offset room and saves local positions in source coordinates", () =
   const shifted = structuredClone(base);
   shifted.areas![0].points.forEach(p => { p.x += 800; p.y += 600; });
   shifted.items = [];
-  const local = { type: base.type, width: 500, height: 500, source: raw.source, items: [] } as FloorplanCardConfig;
+  const local = { type: base.type, source: raw.source, items: [] } as unknown as FloorplanCardConfig;
   const view = sourceEditorView(shifted, local);
   expect([view.width, view.height]).toEqual([100, 100]);
   expect(view.floors![0].areas[0].points[0]).toEqual({ x: 0, y: 0 });
@@ -79,11 +79,24 @@ it("keeps a tolerated device editable across room-canvas rebasing", () => {
  const local=structuredClone(raw); local.areaOffset={device:20};
  local.items=[{id:"edge",kind:"light",entity:"light.edge",x:-10,y:50}];
  const view=sourceEditorView(base,local);
- expect(view.width).toBe(110);
- expect(view.floors![0].items.find(i=>i.id==="edge")).toMatchObject({x:0,y:50});
+ expect(view.width).toBe(140);
+ expect(view.floors![0].items.find(i=>i.id==="edge")).toMatchObject({x:10,y:70});
  const edited=structuredClone(view);
- edited.floors![0].items.find(i=>i.id==="edge")!.x=5;
+ edited.floors![0].items.find(i=>i.id==="edge")!.x=15;
  const saved=sourceEditorSave(local,base,view,edited);
  expect(saved.items![0]).toMatchObject({x:-5,y:50});
  expect(sourceEditorView(base,saved).floors![0].items.find(i=>i.id==="edge")).toBeDefined();
+});
+
+it("preserves explicit dimensions and saves edited dimensions without copying source geometry", () => {
+ const local = {...raw, width:300, height:240};
+ const view = sourceEditorView(base,local);
+ expect([view.width,view.height]).toEqual([300,240]);
+ const edited = structuredClone(view); edited.width = 400;
+ const saved = sourceEditorSave(local,base,view,edited);
+ expect([saved.width,saved.height]).toEqual([400,240]);
+ expect(saved.areas).toBeUndefined();
+ expect(saved.items).toHaveLength(local.items!.length);
+ expect(saved.items).toEqual(expect.arrayContaining(local.items!));
+ expect(sourceEditorView(base,saved).width).toBe(400);
 });

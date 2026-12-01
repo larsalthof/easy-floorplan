@@ -9,7 +9,7 @@ const drawingKeys = ["walls", "openings", "items", "texts", "furniture", "tracke
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 function roomBounds(base: FloorplanCardConfig, local: FloorplanCardConfig) {
-  return roomCanvasBounds(composeFloorplanSource(base, local), local.source?.area_id);
+  return roomCanvasBounds(composeFloorplanSource(base, local), local.source?.area_id, local);
 }
 
 /** A concave room's bounding-box centre can lie outside the room. */
@@ -54,6 +54,9 @@ export function sourceEditorSave(
       if (edited[key] === undefined) delete out[key];
       else out[key] = structuredClone(edited[key]);
     }
+  }
+  for (const key of ["width", "height"] as const) {
+    if (edited[key] !== previous[key]) out[key] = edited[key];
   }
   const sourceFloors = getFloors(base);
   const bounds = roomBounds(base, raw);

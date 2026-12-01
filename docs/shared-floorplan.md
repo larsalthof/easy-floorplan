@@ -17,7 +17,7 @@ The logged-in user must be allowed to read the source dashboard. A missing or in
 
 ## Independent views and extra entities
 
-Settings written on the receiving card override the source settings, including `view`, rotation and appearance. Omitted settings inherit the source value. Source geometry is read-only here. In the Area card’s visual editor, use **Source floorplan** above the canvas to configure the source and choose the floor and room from dropdowns populated by that source. The shared drawing appears on the normal canvas as read-only geometry. Add, place and edit local device badges with the usual tools. All normal project view settings remain available. Canvas dimensions come from the source. Saving stores only the reference, local overrides and local items, never a copy of the shared drawing.
+Settings written on the receiving card override the source settings, including `view`, rotation and appearance. Omitted settings inherit the source value. Source geometry is read-only here. In the Area card’s visual editor, use **Source floorplan** above the canvas to configure the source and choose the floor and room from dropdowns populated by that source. The shared drawing appears on the normal canvas as read-only geometry. Add, place and edit local device badges with the usual tools. All normal project view settings remain available. Canvas dimensions come from the source for whole-plan views, or from the fitted room bounds when a room is selected. Local width and height overrides take precedence. Saving stores only the reference, local overrides and local items, never a copy of the shared drawing.
 
 Local `items` are appended, rather than replacing source items:
 
@@ -71,3 +71,23 @@ Device distance is measured from the badge anchor to the room polygon. Furniture
 On receiving cards with `source:`, change only `type` from `custom:easy-floorplan-card` to `custom:easy-floorplan-area-card`. Keep the source card itself as `custom:easy-floorplan-card`. Existing source references, room choices, tolerances, local items and appearance settings remain valid. Both cards are registered in Home Assistant’s Add card picker by the same JavaScript resource; no second installation is needed.
 
 The Area card owns loading, dashboard subscriptions, filtering and room framing. It passes a resolved ordinary configuration to the full renderer. The Area card embeds the unchanged original renderer, and its own editor embeds the unchanged original canvas editor. Source selection, loading, coordinate conversion and local-only serialization belong exclusively to the Area components. The full card does not fetch another dashboard.
+
+### Room framing and local canvas size
+
+For a selected room, the Area card fits the room polygon and retained furniture
+footprints. It also reserves a margin around the room equal to the larger of
+`areaOffset.device` and `areaOffset.furniture`, in plan units. These options still
+control inclusion independently; the margin does not include additional walls.
+
+Local `width` and `height` override the automatically calculated canvas dimensions,
+independently. The room is centred in that canvas without rescaling its geometry.
+Omitted dimensions remain automatic; dimensions inherited from the source do not
+prevent room fitting. These are **plan units**, not the card's pixel dimensions.
+Smaller values intentionally crop the available canvas; larger values add space.
+The Home Assistant view/grid still determines the card's screen size.
+
+The Area card separately measures rendered badges and labels, including their gap,
+and reserves screen-space padding around the plan. This works with both fixed and
+plan-scaled overlays and refreshes when labels or the available card size change.
+Manual zoom and pan do not trigger automatic refitting. The original full-plan
+card is unaffected.

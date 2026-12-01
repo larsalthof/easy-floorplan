@@ -14,3 +14,17 @@ it("fits a far-away room without changing source data or relative positions", ()
  expect(source.items![0].x).toBe(900);
  expect(roomCanvas(source)).toBe(source);
 });
+
+it("reserves tolerance even without objects and honours only explicit local dimensions", () => {
+ const config = { type: "custom:easy-floorplan-area-card", width: 2200, height: 1300,
+ areaOffset: { device: 10, furniture: 20 },
+ areas: [{id:"room", points:[{x:800,y:600},{x:900,y:600},{x:900,y:700},{x:800,y:700}]}]
+ } as FloorplanCardConfig;
+ const automatic = roomCanvas(config, "room");
+ expect([automatic.width, automatic.height]).toEqual([140,140]);
+ expect(automatic.floors![0].areas[0].points[0]).toEqual({x:20,y:20});
+ const explicit = roomCanvas(config, "room", {width:300});
+ expect([explicit.width, explicit.height]).toEqual([300,140]);
+ expect(explicit.floors![0].areas[0].points[0]).toEqual({x:100,y:20});
+ expect(roomCanvas(config,"room", {width:NaN,height:-1})).toEqual(automatic);
+});

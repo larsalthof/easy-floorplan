@@ -4,6 +4,7 @@ import { LitElement, html, css, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { FloorplanCard } from "./floorplan-card";
 import { loadFloorplanSource } from "./floorplan-source";
+import { fitAreaOverlays } from "./area-overlay-fit";
 import { roomCanvas } from "./room-canvas";
 import type { HomeAssistant } from "./types";
 
@@ -12,6 +13,7 @@ export class AreaFloorplanCard extends LitElement {
   @property({ attribute: false }) public hass?: HomeAssistant;
   @state() private _error?: string;
   @state() private _config?: FloorplanCardConfig;
+  private _stopFit?: () => void;
   private _raw?: FloorplanCardConfig;
   private _request = 0;
   private _watchRequest = 0;
@@ -30,6 +32,7 @@ export class AreaFloorplanCard extends LitElement {
   public setConfig(config: FloorplanCardConfig): void {
     if (!config?.source) throw new Error("Area Floorplan requires a source card. Choose its dashboard and view in the editor.");
     ++this._request;
+    this._stopFit?.(); this._stopFit = undefined;
     this._stopWatch();
     this._raw = structuredClone(config);
     this._config = undefined;
@@ -45,6 +48,7 @@ export class AreaFloorplanCard extends LitElement {
   }
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._stopFit?.(); this._stopFit = undefined;
     ++this._request;
     this._loading = false;
     this._stopWatch();
@@ -74,7 +78,7 @@ export class AreaFloorplanCard extends LitElement {
     try {
       const resolved = await loadFloorplanSource(this.hass, raw);
       if (request !== this._request) return;
-      const config = roomCanvas(resolved, raw.source?.area_id);
+      const config = roomCanvas(resolved, raw.source?.area_id, raw);
       config.type = "custom:easy-floorplan-card";
       this._card.setConfig(config);
       this._config = config;
@@ -89,6 +93,13 @@ export class AreaFloorplanCard extends LitElement {
       this._card.hass = this.hass;
       this._watch();
       if (!this._config && !this._loading && !this._error) void this._load();
+    }
+  }
+  protected updated(): void {
+    if (this._config && this._raw?.source?.area_id && this.isConnected && !this._stopFit) {
+      void this._card.updateComplete.then(() => {
+        if (this.isConnected && !this._stopFit) this._stopFit = fitAreaOverlays(this._card);
+      });
     }
   }
   protected render() {

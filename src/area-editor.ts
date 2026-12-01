@@ -98,7 +98,7 @@ export class AreaFloorplanCardEditor extends LitElement {
       return html`<label>${field.label}${selector.select
         ? html`<select .value=${String(form.data[field.name] ?? "")} @change=${(e: Event) => this._change(field.name, (e.target as HTMLSelectElement).value)}>${selector.select.options.map(o => html`<option value=${o.value}>${o.label}</option>`)}</select>`
         : html`<input type=${selector.number ? "number" : "text"} min=${selector.number?.min ?? nothing} .value=${String(form.data[field.name] ?? "")} @change=${(e: Event) => {const value=(e.target as HTMLInputElement).value; this._change(field.name, selector.number && value !== "" ? Number(value) : value);}}>`}<small>${field.helper ?? ""}</small></label>`;
-    })}</div><p>Shared drawing and canvas dimensions are read-only. Edit them in the source card. Use the canvas below to add local devices and change this view’s appearance.</p>
+    })}</div><p>The shared drawing is read-only. Edit its geometry in the source card. Canvas width and height override this view’s framing only; remove those YAML overrides to restore automatic room fitting. Use the canvas below to add local devices and change this view’s appearance.</p>
     ${this._loading ? html`<p role="status">Loading source drawing…</p>` : nothing}
     ${this._error ? html`<p role="alert">${this._error}</p><button @click=${() => this._load()}>Retry source</button>` : nothing}</section>
     ${this._view ? this._editor : nothing}`;

@@ -156,3 +156,27 @@ it("offers two cards with distinct editors and does not load a source in the ful
  const areaEditor = await area.constructor.getConfigElement();
  expect(areaEditor.localName).toBe("easy-floorplan-area-card-editor");
 });
+
+it.each(['2d', '3d'] as const)('respects local canvas dimensions in %s', async view => {
+ const {card} = host();
+ card.setConfig({...local(view), width:500, height:350}); document.body.append(card);
+ await vi.waitFor(() => expect(configOf(card)).toMatchObject({width:500,height:350}));
+ expect(configOf(card)!.floors![0].areas[0].points[0]).toEqual({x:160,y:85});
+});
+
+it.each([{view:'2d',overlayScale:'fixed'},{view:'2d',overlayScale:'plan'},{view:'3d',overlayScale:'fixed'},{view:'3d',overlayScale:'plan'}] as const)('reserves visible label ink and gap in $view with $overlayScale overlays', async ({view,overlayScale}) => {
+ const drawing = source(); drawing.items = [{id:'edge',entity:'light.edge',kind:'light',x:180,y:90,name:'A long label outside the room',showName:true,labelPosition:'right'}];
+ const {card} = host(vi.fn().mockResolvedValue({views:[{path:'house',cards:[drawing]}]}));
+ card.style.cssText = 'display:block;width:600px;height:400px';
+ card.setConfig({...local(view), items:[], overlayScale}); document.body.append(card);
+ await vi.waitFor(() => {
+   const child = (card as any)._card as HTMLElement;
+   expect(child.style.getPropertyValue('--area-overlay-padding')).not.toBe('');
+   const shell = child.shadowRoot!.querySelector('ha-card')!.getBoundingClientRect();
+   const elements = child.shadowRoot!.querySelectorAll('.fp-item, .fp-item *');
+   for (const element of elements) {
+     const r = element.getBoundingClientRect();
+     if (r.width && r.height) expect(r.right).toBeLessThanOrEqual(shell.right + 1);
+   }
+ });
+});

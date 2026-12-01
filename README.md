@@ -79,7 +79,7 @@ and edit local entities and the normal project controls to adjust the view.
 For earlier #464 previews, receiving cards with `source:` must use `custom:easy-floorplan-area-card`. The original source drawing keeps `custom:easy-floorplan-card`. Both use the same installed resource.
 
 See [Shared floorplans](docs/shared-floorplan.md) for multi-floor additions,
-source selection and filtering rules.
+source selection and filtering rules. Room views reserve space for distance tolerances and rendered badge labels. Local `width` and `height` override the fitted canvas in plan units (not screen pixels); omit them for automatic fitting. See [Room framing and local canvas size](docs/shared-floorplan.md#room-framing-and-local-canvas-size).
 
 Room mode filters geometry and entities **before rendering** in 2D and 3D;
 it is not just a zoom on the full house. HA still returns the complete source
