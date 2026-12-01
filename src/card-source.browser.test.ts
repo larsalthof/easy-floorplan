@@ -1,8 +1,11 @@
+import type { AreaFloorplanCardConfig as FloorplanCardConfig } from "./area-types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "./floorplan-card";
 import "./editor";
-import type { FloorplanCard } from "./floorplan-card";
-import type { FloorplanCardConfig, HomeAssistant } from "./types";
+import "./area-card";
+import "./area-editor";
+import type { AreaFloorplanCard } from "./area-card";
+import type { HomeAssistant } from "./types";
 
 const source = (): FloorplanCardConfig => ({ type: "custom:easy-floorplan-card", width: 400, height: 200,
   areas: [{ id: "room", points: [{ x: 0, y: 0 }, { x: 180, y: 0 }, { x: 180, y: 180 }, { x: 0, y: 180 }] }],
@@ -10,13 +13,13 @@ const source = (): FloorplanCardConfig => ({ type: "custom:easy-floorplan-card",
   items: [{ id: "inside", kind: "light", entity: "light.inside", x: 50, y: 50 },
     { id: "outside", kind: "light", entity: "light.outside", x: 300, y: 50 }],
 });
-const local = (view: "2d" | "3d" = "2d"): FloorplanCardConfig => ({ type: "custom:easy-floorplan-card", view,
+const local = (view: "2d" | "3d" = "2d"): FloorplanCardConfig => ({ type: "custom:easy-floorplan-area-card", view,
   source: { dashboard: "lovelace-home", view: "house", area_id: "room" },
   items: [{ id: "extra", kind: "sensor", entity: "sensor.extra", x: 80, y: 80 }],
 } as FloorplanCardConfig);
-const configOf = (card: FloorplanCard) => (card as unknown as { _config?: FloorplanCardConfig })._config;
+const configOf = (card: AreaFloorplanCard) => (card as unknown as { _config?: FloorplanCardConfig })._config;
 function host(callWS = vi.fn().mockResolvedValue({ views: [{ path: "house", cards: [source()] }] })) {
-  const card = document.createElement("easy-floorplan-card") as FloorplanCard;
+  const card = document.createElement("easy-floorplan-area-card") as AreaFloorplanCard;
   const hass = { callWS, states: {}, entities: {}, formatEntityState: (s: { state: string }) => s.state } as unknown as HomeAssistant;
   card.hass = hass;
   return { card, hass, callWS };
@@ -29,22 +32,26 @@ describe("source card", () => {
     card.setConfig(local(view)); document.body.append(card);
     await vi.waitFor(() => expect(configOf(card)?.floors).toHaveLength(1));
     await card.updateComplete;
+    await (card as any)._card.updateComplete;
     expect(configOf(card)!.floors![0].items.map((i) => i.id)).toEqual(["inside", "extra"]);
-    expect(card.shadowRoot!.querySelectorAll(".fp-item")).toHaveLength(2);
-    expect(!!card.shadowRoot!.querySelector(".fp-iso")).toBe(view === "3d");
+    expect((card as any)._card.shadowRoot!.querySelectorAll(".fp-item")).toHaveLength(2);
+    expect(!!(card as any)._card.shadowRoot!.querySelector(".fp-iso")).toBe(view === "3d");
     card.hass = { ...card.hass!, states: {} };
     await card.updateComplete;
+    await (card as any)._card.updateComplete;
     expect(callWS).toHaveBeenCalledTimes(1);
   });
   it("does not install an obsolete response after a configuration change", async () => {
     let resolve!: (v: unknown) => void;
-    const { card } = host(vi.fn().mockImplementation(() => new Promise((r) => { resolve = r; })));
+    const callWS = vi.fn().mockImplementationOnce(() => new Promise((r) => { resolve = r; }))
+      .mockResolvedValue({ views: [{ path: "house", cards: [source()] }] });
+    const { card } = host(callWS);
     card.setConfig(local()); document.body.append(card);
-    card.setConfig(source());
+    card.setConfig(local("3d"));
     resolve({ views: [{ path: "house", cards: [source()] }] });
     await new Promise((r) => setTimeout(r, 20));
-    expect(configOf(card)?.items).toHaveLength(2);
-    expect(configOf(card)?.floors).toBeUndefined();
+    expect(configOf(card)?.view).toBe("3d");
+    expect(configOf(card)?.floors![0].items).toHaveLength(2);
   });
   it("shows source failures and can retry", async () => {
     const callWS = vi.fn().mockRejectedValue(new Error("Not authorized to read dashboard"));
@@ -69,28 +76,29 @@ describe("source card", () => {
   });
   it("uses the normal canvas and item editor without copying inherited data", async () => {
     const { hass } = host();
-    const editor = document.createElement("easy-floorplan-card-editor") as any;
+    const editor = document.createElement("easy-floorplan-area-card-editor") as any;
     editor.hass = hass;
     editor.setConfig(local()); document.body.append(editor);
-    await vi.waitFor(() => expect(editor._sourceBase).toBeDefined());
+    await vi.waitFor(() => expect(editor._base).toBeDefined());
     await editor.updateComplete;
-    expect(editor.shadowRoot.querySelector(".stage")).not.toBeNull();
-    expect(editor.shadowRoot.textContent).toContain("Use another floorplan card");
-    const items = editor._config.floors[0].items;
+    await editor._editor?.updateComplete;
+    expect(editor._editor.shadowRoot.querySelector(".stage")).not.toBeNull();
+    expect(editor.shadowRoot.textContent).toContain("Source dashboard path");
+    const items = editor._editor._config.floors[0].items;
     expect(items.find((i: any) => i.id === "inside").locked).toBe(true);
     expect(items.find((i: any) => i.id === "extra").locked).not.toBe(true);
     let saved: FloorplanCardConfig | undefined;
     editor.addEventListener("config-changed", (e: CustomEvent) => { saved = e.detail.config; });
-    editor._updateItem("extra", { x: 90, name: "Local sensor" });
+    editor._editor._updateItem("extra", { x: 90, name: "Local sensor" });
     expect(saved?.source).toEqual(local().source);
     expect(saved?.items?.[0]).toMatchObject({ id: "extra", x: 90, name: "Local sensor" });
     expect(saved?.floors).toBeUndefined();
     expect(saved?.width).toBeUndefined();
     editor.setConfig(saved);
-    editor._patchConfig({ view: "3d" });
+    editor._editor._patchConfig({ view: "3d" });
     expect(saved?.view).toBe("3d");
-    editor._updateItem("inside", { x: 999 });
-    expect(editor._config.floors[0].items.find((i: any) => i.id === "inside").x).toBe(50);
+    editor._editor._updateItem("inside", { x: 999 });
+    expect(editor._editor._config.floors[0].items.find((i: any) => i.id === "inside").x).toBe(50);
     expect(saved?.items?.map((i) => i.id)).toEqual(["extra"]);
   });
   it("keeps newly added room devices visible and movable in source coordinates", async () => {
@@ -98,19 +106,19 @@ describe("source card", () => {
     shifted.areas![0].points.forEach(p => { p.x += 800; p.y += 600; });
     shifted.items = [];
     const { hass } = host(vi.fn().mockResolvedValue({ views: [{ path: "house", cards: [shifted] }] }));
-    const editor = document.createElement("easy-floorplan-card-editor") as any;
+    const editor = document.createElement("easy-floorplan-area-card-editor") as any;
     editor.hass = hass;
     editor.setConfig({ ...local(), items: [] }); document.body.append(editor);
-    await vi.waitFor(() => expect(editor._sourceBase).toBeDefined());
+    await vi.waitFor(() => expect(editor._base).toBeDefined());
     let saved: any;
     editor.addEventListener("config-changed", (e: CustomEvent) => { saved = e.detail.config; });
-    editor._addItem("light");
-    const item = editor._config.floors[0].items[0];
-    expect(item).toMatchObject({ x: 90, y: 90 });
-    expect(saved.items[0]).toMatchObject({ x: 890, y: 690 });
-    editor._updateItem(item.id, { x: 60, y: 70 });
+    editor._editor._addItem("light");
+    const item = editor._editor._config.floors[0].items[0];
+    expect(item).toMatchObject({ x: 100, y: 100 });
+    expect(saved.items[0]).toMatchObject({ x: 900, y: 700 });
+    editor._editor._updateItem(item.id, { x: 60, y: 70 });
     expect(saved.items[0]).toMatchObject({ x: 860, y: 670 });
-    expect(editor._config.floors[0].items[0]).toMatchObject({ x: 60, y: 70 });
+    expect(editor._editor._config.floors[0].items[0]).toMatchObject({ x: 60, y: 70 });
     editor.remove();
   });
 
@@ -123,9 +131,28 @@ describe("source card", () => {
     card.setConfig({ ...local("3d"), items: [] }); document.body.append(card);
     await vi.waitFor(() => expect(configOf(card)?.floors).toHaveLength(1));
     await card.updateComplete;
+    await (card as any)._card.updateComplete;
     expect(configOf(card)).toMatchObject({ width: 180, height: 180 });
     expect(configOf(card)!.floors![0].areas[0].points[0]).toEqual({ x: 0, y: 0 });
-    expect((card as any)._shownZoom).toMatchObject({ scale: 1, txPercent: 0, tyPercent: 0 });
+    expect((card as any)._card._shownZoom).toMatchObject({ scale: 1, txPercent: 0, tyPercent: 0 });
   });
 
+});
+
+it("offers two cards with distinct editors and does not load a source in the full card", async () => {
+ await import("./index");
+ const registrations = (window as any).customCards;
+ expect(registrations.some((c: any) => c.type === "easy-floorplan-card")).toBe(true);
+ expect(registrations.some((c: any) => c.type === "easy-floorplan-area-card")).toBe(true);
+ const full = document.createElement("easy-floorplan-card") as any;
+ const callWS = vi.fn(); full.hass = { callWS, states: {}, entities: {} };
+ full.setConfig(source()); document.body.append(full); await full.updateComplete;
+ expect(callWS).not.toHaveBeenCalled();
+ const editor = await full.constructor.getConfigElement();
+ editor.setConfig(source()); document.body.append(editor); await editor.updateComplete;
+    await editor._editor?.updateComplete;
+ expect(editor.shadowRoot.textContent).not.toContain("Source dashboard path");
+ const area = document.createElement("easy-floorplan-area-card") as any;
+ const areaEditor = await area.constructor.getConfigElement();
+ expect(areaEditor.localName).toBe("easy-floorplan-area-card-editor");
 });

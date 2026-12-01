@@ -1,9 +1,9 @@
 # Shared floorplans
 
-A card can read its drawing from another Easy Floorplan card. The source remains the only place to edit the shared architecture and furniture; other cards can choose their own view and add devices without duplicating the drawing. No backend integration is required.
+One installation provides two cards: **Easy Floorplan** (`custom:easy-floorplan-card`) owns a drawing; **Easy Floorplan Area** (`custom:easy-floorplan-area-card`) reads that drawing and optionally filters it to one room. The source remains the only place to edit the shared architecture and furniture; other cards can choose their own view and add devices without duplicating the drawing. No backend integration is required.
 
 ```yaml
-type: custom:easy-floorplan-card
+type: custom:easy-floorplan-area-card
 source:
   dashboard: lovelace-home
   view: house
@@ -17,12 +17,12 @@ The logged-in user must be allowed to read the source dashboard. A missing or in
 
 ## Independent views and extra entities
 
-Settings written on the receiving card override the source settings, including `view`, rotation and appearance. Omitted settings inherit the source value. Source geometry is read-only here. In the normal visual editor, open **Project → Plan → Use another floorplan card** to configure the source and choose the floor and room from dropdowns populated by that source. The shared drawing appears on the normal canvas as read-only geometry. Add, place and edit local device badges with the usual tools. All normal project view settings remain available. Canvas dimensions come from the source. Saving stores only the reference, local overrides and local items, never a copy of the shared drawing.
+Settings written on the receiving card override the source settings, including `view`, rotation and appearance. Omitted settings inherit the source value. Source geometry is read-only here. In the Area card’s visual editor, use **Source floorplan** above the canvas to configure the source and choose the floor and room from dropdowns populated by that source. The shared drawing appears on the normal canvas as read-only geometry. Add, place and edit local device badges with the usual tools. All normal project view settings remain available. Canvas dimensions come from the source. Saving stores only the reference, local overrides and local items, never a copy of the shared drawing.
 
 Local `items` are appended, rather than replacing source items:
 
 ```yaml
-type: custom:easy-floorplan-card
+type: custom:easy-floorplan-area-card
 source:
   dashboard: lovelace-home
   view: house
@@ -56,7 +56,7 @@ The card uses the selected room’s bounds as its canvas before 2D/3D projection
 
 ## Distance tolerance
 
-Under **Project → Plan**, set separate device and furniture distance tolerances. Both default to zero and use plan units (normally centimetres):
+Under **Source floorplan**, set separate device and furniture distance tolerances. Both default to zero and use plan units (normally centimetres):
 
 ```yaml
 areaOffset:
@@ -65,3 +65,9 @@ areaOffset:
 ```
 
 Device distance is measured from the badge anchor to the room polygon. Furniture distance is measured from its rotated footprint to the room polygon. These are geometric distances, not screen pixels; badge icon size does not affect selection. The canvas expands to include retained furniture footprints and badge anchors. Walls remain clipped to the original room polygon, so tolerance does not bring in neighbouring walls. These settings only apply when a source room is selected.
+
+## Migrating earlier previews
+
+On receiving cards with `source:`, change only `type` from `custom:easy-floorplan-card` to `custom:easy-floorplan-area-card`. Keep the source card itself as `custom:easy-floorplan-card`. Existing source references, room choices, tolerances, local items and appearance settings remain valid. Both cards are registered in Home Assistant’s Add card picker by the same JavaScript resource; no second installation is needed.
+
+The Area card owns loading, dashboard subscriptions, filtering and room framing. It passes a resolved ordinary configuration to the full renderer. The Area card embeds the unchanged original renderer, and its own editor embeds the unchanged original canvas editor. Source selection, loading, coordinate conversion and local-only serialization belong exclusively to the Area components. The full card does not fetch another dashboard.

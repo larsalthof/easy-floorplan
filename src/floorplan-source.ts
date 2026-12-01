@@ -1,6 +1,7 @@
+import type { AreaFloorplanCardConfig as FloorplanCardConfig, FloorplanSource } from "./area-types";
 import { areaTolerance, nearRoom, overlapsRoom, furnitureFootprint } from "./room-overlap";
 /** Shared floorplan lookup and composition. Never writes to the source dashboard. */
-import type { FloorplanCardConfig, FloorplanSource, HomeAssistant, Floor, AreaPoint, Wall } from "./types";
+import type { HomeAssistant, Floor, AreaPoint, Wall } from "./types";
 import { getFloors } from "./types";
 import { pointInPolygon } from "./render";
 

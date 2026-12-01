@@ -1,6 +1,7 @@
+import type { AreaFloorplanCardConfig as FloorplanCardConfig } from "./area-types";
 import { expect, it } from "vitest";
 import { roomCanvas } from "./room-canvas";
-import type { FloorplanCardConfig } from "./types";
+
 it("fits a far-away room without changing source data or relative positions", () => {
  const source = { type: "custom:easy-floorplan-card", width: 2200, height: 1300,
  areas: [{ id: "room", points: [{x:800,y:600},{x:1100,y:600},{x:1100,y:1000},{x:800,y:1000}] }],

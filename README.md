@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/ee1d5fb9-e40e-43af-a748-70698e2e455e
 <!-- BEGIN TEMPORARY ISSUE 464 TESTING — remove before merging upstream -->
 ## Temporary preview: shared floorplans (issue #464)
 
-This branch, `codex/issue-464-shared-floorplan`, adds a read-only reference to
+This branch, `codex/issue-464-shared-floorplan`, adds **Easy Floorplan Area**, a second card in the same installation, with a read-only reference to
 another Easy Floorplan card. Keep one shared drawing, choose different 2D/3D
 settings on each dashboard, add local entities, or render just one room.
 This is a development preview, not an official release.
@@ -56,7 +56,7 @@ npm run build
    Leave the original drawing on its existing source card.
 
 ```yaml
-type: custom:easy-floorplan-card
+type: custom:easy-floorplan-area-card
 source:
   dashboard: lovelace-home
   view: house
@@ -73,9 +73,11 @@ items:
 
 Omit `area_id` to show the selected floor, or omit both `area_id` and `floor_id`
 to share the full plan. Extra `items` use the original plan's coordinates and
-unique IDs; top-level additions require a single selected floor. In the normal visual editor, configure the source under **Project → Plan**.
+unique IDs; top-level additions require a single selected floor. In the Area card’s visual editor, configure the source under **Source floorplan** above the canvas.
 The shared drawing is a read-only background; use the normal tools to place
 and edit local entities and the normal project controls to adjust the view.
+For earlier #464 previews, receiving cards with `source:` must use `custom:easy-floorplan-area-card`. The original source drawing keeps `custom:easy-floorplan-card`. Both use the same installed resource.
+
 See [Shared floorplans](docs/shared-floorplan.md) for multi-floor additions,
 source selection and filtering rules.
 

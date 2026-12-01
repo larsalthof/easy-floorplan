@@ -1,6 +1,7 @@
+import type { AreaFloorplanCardConfig as FloorplanCardConfig } from "./area-types";
 import { translate, roomCanvasBounds } from "./room-canvas";
 /** Editor-only materialization. Source geometry never travels back into saved YAML. */
-import type { Floor, FloorplanCardConfig, FloorItem } from "./types";
+import type { Floor, FloorItem } from "./types";
 import { getFloors } from "./types";
 import { composeFloorplanSource, inRoom, clipRoomWall } from "./floorplan-source";
 

@@ -1,7 +1,8 @@
+import type { AreaFloorplanCardConfig as FloorplanCardConfig } from "./area-types";
 import { describe, it, expect, vi } from "vitest";
 import { clipRoomWall, composeFloorplanSource, findSourceCard, loadFloorplanSource } from "./floorplan-source";
 import { collectWatchedEntities } from "./render";
-import type { FloorplanCardConfig, HomeAssistant } from "./types";
+import type { HomeAssistant } from "./types";
 
 const room = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }];
 const base = (): FloorplanCardConfig => ({ type: "custom:easy-floorplan-card", width: 500, height: 300,

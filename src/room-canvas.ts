@@ -1,5 +1,6 @@
+import type { AreaFloorplanCardConfig as FloorplanCardConfig } from "./area-types";
 import { furnitureFootprint } from "./room-overlap";
-import type { FloorplanCardConfig } from "./types";
+
 import { getFloors } from "./types";
 
 /** Keep all editor layers in the same room-local coordinate system. */

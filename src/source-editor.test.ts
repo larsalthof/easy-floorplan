@@ -1,7 +1,8 @@
+import type { AreaFloorplanCardConfig as FloorplanCardConfig } from "./area-types";
 import { describe, it, expect } from "vitest";
 import { sourceEditorSave, sourceEditorView, sourceEditorInsertion } from "./source-editor";
-import { projectSourceForm } from "./editor-forms";
-import type { FloorplanCardConfig } from "./types";
+import { projectSourceForm } from "./area-editor-forms";
+
 const base = { type: "custom:easy-floorplan-card", width: 500, height: 500, view: "3d",
   items: [{ id: "shared", entity: "light.shared", kind: "light", x: 50, y: 50 }],
   areas: [{ id: "room", points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] }],
