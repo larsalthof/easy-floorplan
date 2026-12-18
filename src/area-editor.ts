@@ -1,3 +1,5 @@
+import { sourceError } from "./source-error";
+import { retrySourceRead } from "./source-retry";
 import { sourcePlanArea, migratePlanArea } from "./area-types";
 import { nearRoom } from "./room-overlap";
 import { LitElement, html, css, nothing, type PropertyValues } from "lit";
@@ -7,12 +9,8 @@ import type { FloorplanCardConfig, HomeAssistant } from "./types";
 import { emptyConfig, getFloors } from "./types";
 import type { AreaFloorplanCardConfig } from "./area-types";
 import { projectSourceForm, type SourceChoices } from "./area-editor-forms";
-import { loadFloorplanSource, sourceCards, type SourceDashboard } from "./floorplan-source";
+import { loadFloorplanSource, sourceCards, loadSourceDashboard } from "./floorplan-source";
 import { bindLocalItemsToFloor, sourceEditorView, sourceEditorSave, sourceEditorInsertion } from "./source-editor";
-
-function errorMessage(error: unknown): string {
-  return error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
-}
 
 /** Owns source selection and serialization; the original editor is an unchanged child. */
 @customElement("easy-floorplan-area-card-editor")
@@ -23,7 +21,6 @@ export class AreaFloorplanCardEditor extends LitElement {
   @state() private _loading = false;
   @state() private _choices: SourceChoices = { dashboards: [], views: [], cards: [] };
   @state() private _choiceError?: string;
-  @state() private _choicesLoading = false;
   private _choiceDashboard?: string;
   private _choiceRequest = 0;
   private _catalog?: FloorplanCardConfig;
@@ -65,11 +62,11 @@ export class AreaFloorplanCardEditor extends LitElement {
     this._choiceDashboard = choiceKey;
     const request = ++this._choiceRequest;
     this._choices = { ...this._choices, views: [], cards: [] };
-    this._choicesLoading = true;
     this._choiceError = undefined;
+    const hass = this.hass;
     const results = await Promise.allSettled([
-      this.hass.callWS<{ url_path: string; title: string }[]>({ type: "lovelace/dashboards/list" }),
-      this.hass.callWS<SourceDashboard>({ type: "lovelace/config", url_path: dashboard || null }),
+      retrySourceRead(() => hass.callWS<{ url_path: string; title: string }[]>({ type: "lovelace/dashboards/list" })),
+      loadSourceDashboard(hass, dashboard),
     ]);
     if (request !== this._choiceRequest) return;
     const [dashboards, config] = results;
@@ -79,9 +76,10 @@ export class AreaFloorplanCardEditor extends LitElement {
       dashboards: dashboards.status === "fulfilled" ? dashboards.value.map(d => ({ value: d.url_path, label: d.title || d.url_path })) : this._choices.dashboards,
       views: config.status === "fulfilled" ? (config.value.views ?? []).map((v, i) => ({ value: v.path || String(i), label: v.title || v.path || `View ${i + 1}` })) : [],
     };
-    const failed = results.find(r => r.status === "rejected");
-    if (failed?.status === "rejected") this._choiceError = `Could not load source choices: ${errorMessage(failed.reason)}`;
-    this._choicesLoading = false;
+    const failures = [];
+    if (dashboards.status === "rejected") failures.push("lovelace/dashboards/list: " + sourceError(dashboards.reason));
+    if (config.status === "rejected") failures.push("lovelace/config: " + sourceError(config.reason));
+    if (failures.length) this._choiceError = "Could not load source choices: " + failures.join(" · ");
   }
   private async _load(): Promise<void> {
     if (!this.isConnected || !this.hass || !this._raw) return;
@@ -96,7 +94,7 @@ export class AreaFloorplanCardEditor extends LitElement {
       this._base = catalog;
       this._materialize();
     } catch (error) {
-      if (request === this._request) this._error = errorMessage(error);
+      if (request === this._request) this._error = sourceError(error);
     } finally { if (request === this._request) this._loading = false; }
   }
   private _materialize(): void {
@@ -150,9 +148,7 @@ export class AreaFloorplanCardEditor extends LitElement {
         : html`<input type=${selector.number ? "number" : "text"} min=${selector.number?.min ?? nothing} .value=${String(form.data[field.name] ?? "")} @change=${(e: Event) => {const value=(e.target as HTMLInputElement).value; this._change(field.name, selector.number && value !== "" ? Number(value) : value);}}>`}<small>${field.helper ?? ""}</small></label>`;
     })}</div><p>The shared drawing is read-only. Edit its geometry in the source card. Use the canvas below to add local devices and change this view’s appearance.</p>
     ${missing?.length ? html`<p role="status">Local devices on missing source floors (${missing.map(f => f.id).join(", ")}) are hidden. Saving keeps them attached to their original floors.</p>` : nothing}
-    ${this._choicesLoading ? html`<p role="status">Loading dashboards and views…</p>` : nothing}
     ${this._choiceError ? html`<p role="alert">${this._choiceError}</p><ha-button @click=${() => this._loadChoices(true)}>Retry source choices</ha-button>` : nothing}
-    ${this._loading ? html`<p role="status">Loading source drawing…</p>` : nothing}
     ${this._error ? html`<p role="alert">${this._error}</p><ha-button @click=${() => this._load()}>Retry source</ha-button>` : nothing}</section>
     ${this._view ? this._editor : nothing}`;
   }

@@ -1,3 +1,4 @@
+import { retrySourceRead } from "./source-retry";
 import type { AreaFloorplanCardConfig, FloorplanSource } from "./area-types";
 import { sourcePlanArea } from "./area-types";
 import { areaTolerance, nearRoom, overlapsRoom, furnitureFootprint } from "./room-overlap";
@@ -8,6 +9,28 @@ import { getFloors } from "./types";
 
 export interface SourceView { path?: string; title?: string; cards?: unknown[]; sections?: { cards?: unknown[] }[] }
 export interface SourceDashboard { views?: SourceView[] }
+
+// Share only concurrent reads. HA replaces the hass snapshot on state changes.
+const pending = new WeakMap<object, Map<string | null, Promise<SourceDashboard>>>();
+
+export async function loadSourceDashboard(hass: HomeAssistant, dashboard?: string): Promise<SourceDashboard> {
+  const connection = hass.connection ?? hass;
+  const path = dashboard || null;
+  let requests = pending.get(connection);
+  if (!requests) {
+    requests = new Map();
+    pending.set(connection, requests);
+  }
+  const existing = requests.get(path);
+  if (existing) return existing;
+  const request = retrySourceRead(() => hass.callWS<SourceDashboard>({ type: "lovelace/config", url_path: path }));
+  requests.set(path, request);
+  try {
+    return await request;
+  } finally {
+    requests.delete(path);
+  }
+}
 
 export function findSourceCard(dashboard: SourceDashboard, source: FloorplanSource): FloorplanCardConfig {
   const view = dashboard.views?.find((v, i) => (v.path || String(i)) === source.view);
@@ -123,7 +146,7 @@ export async function loadFloorplanSource(hass: HomeAssistant, local: AreaFloorp
     if (!["dashboard", "view", "card_index", "floor_id", "plan_area", "area_id"].includes(key)) throw new Error(`source.${key} is not supported`);
   }
   if (source.dashboard !== undefined && typeof source.dashboard !== "string") throw new Error("source.dashboard must be a dashboard URL path");
-  const dashboard = await hass.callWS<SourceDashboard>({ type: "lovelace/config", url_path: source.dashboard || null });
+  const dashboard = await loadSourceDashboard(hass, source.dashboard);
   const base = findSourceCard(dashboard, source);
   if (base.source) throw new Error("Choose an original Easy Floorplan card, not another source reference");
   return composeFloorplanSource(base, local);

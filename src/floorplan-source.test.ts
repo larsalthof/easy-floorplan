@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { findSourceCard, loadFloorplanSource, composeFloorplanSource } from "./floorplan-source";
+import { loadSourceDashboard, findSourceCard, loadFloorplanSource, composeFloorplanSource } from "./floorplan-source";
 import type { FloorplanCardConfig, HomeAssistant } from "./types";
 import type { AreaFloorplanCardConfig } from "./area-types";
 const base: FloorplanCardConfig = {type:'custom:easy-floorplan-card',width:1000,height:600,view:'2d',showViewControls:true,
@@ -48,4 +48,68 @@ describe('shared whole floorplans', () => {
   expect(callWS).not.toHaveBeenCalled();
   await expect(loadFloorplanSource(hass,local)).rejects.toThrow('Not authorized');
  });
+});
+
+describe("concurrent dashboard reads", () => {
+  it("shares choices, editor and preview reads but refreshes on reopen", async () => {
+    const callWS = vi.fn().mockResolvedValue({ views: [{ path: "house", cards: [base] }] });
+    const hass = { connection: {}, callWS } as unknown as HomeAssistant;
+    await Promise.all([
+      loadSourceDashboard(hass, "home"),
+      loadFloorplanSource(hass, local),
+      loadFloorplanSource({ ...hass }, local),
+    ]);
+    expect(callWS).toHaveBeenCalledTimes(1);
+    await loadSourceDashboard(hass, "home");
+    expect(callWS).toHaveBeenCalledTimes(2);
+  });
+
+  it("isolates connections and paths and allows retries after failure", async () => {
+    const callWS = vi.fn().mockRejectedValueOnce({ message: "Permission denied" }).mockResolvedValue({});
+    const hass = { connection: {}, callWS } as unknown as HomeAssistant;
+    const results = await Promise.allSettled([
+      loadSourceDashboard(hass, "home"), loadSourceDashboard(hass, "home"),
+      loadSourceDashboard(hass, "other"),
+      loadSourceDashboard({ connection: {}, callWS } as unknown as HomeAssistant, "home"),
+    ]);
+    expect(results.map(r => r.status)).toEqual(["rejected", "rejected", "fulfilled", "fulfilled"]);
+    expect(callWS).toHaveBeenCalledTimes(3);
+    await loadSourceDashboard(hass, "home");
+    expect(callWS).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("source connection recovery", () => {
+  it("shares delayed retries and succeeds on the third attempt", async () => {
+    vi.useFakeTimers();
+    try {
+      const callWS = vi.fn().mockRejectedValueOnce({ message: "Connection lost" })
+        .mockRejectedValueOnce(new Error("Connection lost")).mockResolvedValue({ views: [] });
+      const hass = { callWS } as unknown as HomeAssistant;
+      const first = loadSourceDashboard(hass);
+      await vi.advanceTimersByTimeAsync(499);
+      expect(callWS).toHaveBeenCalledTimes(1);
+      const second = loadSourceDashboard(hass);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(callWS).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await Promise.all([first, second])).toEqual([{ views: [] }, { views: [] }]);
+      expect(callWS).toHaveBeenCalledTimes(3);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("surfaces the error after two retries and allows a manual reload", async () => {
+    vi.useFakeTimers();
+    try {
+      const error = { code: "connection_lost", message: "Connection lost" };
+      const callWS = vi.fn().mockRejectedValue(error);
+      const hass = { callWS } as unknown as HomeAssistant;
+      const failed = expect(loadSourceDashboard(hass)).rejects.toBe(error);
+      await vi.runAllTimersAsync();
+      await failed;
+      expect(callWS).toHaveBeenCalledTimes(3);
+      callWS.mockResolvedValue({});
+      await expect(loadSourceDashboard(hass)).resolves.toEqual({});
+    } finally { vi.useRealTimers(); }
+  });
 });

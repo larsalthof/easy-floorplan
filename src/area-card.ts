@@ -1,3 +1,4 @@
+import { sourceError } from "./source-error";
 import { sourcePlanArea } from "./area-types";
 import { roomCanvas } from "./room-canvas";
 import { fitAreaOverlays } from "./area-overlay-fit";
@@ -88,7 +89,7 @@ export class AreaFloorplanCard extends LitElement {
       this._card.setConfig(config);
       this._config = config;
     } catch (error) {
-      if (request === this._request) this._error = error && typeof error === "object" && "message" in error ? String(error.message) : String(error);
+      if (request === this._request) this._error = sourceError(error);
     } finally {
       if (request === this._request) { this._loading = false; this.requestUpdate(); }
     }
